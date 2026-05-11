@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!--
+  Vulnerable HTML Template - FOR SECURITY TESTING ONLY
+  
+  Vulnerabilities:
+    - Stored XSS via 4DTEXT used without escaping (CWE-79)
+    - CSRF - no token on forms (CWE-352)
+    - Open redirect via return_url parameter (CWE-601)
+    - Sensitive data in HTML comments (CWE-615)
+    - User input reflected without sanitisation (CWE-79)
+-->
+<html>
+<head>
+    <title>Vulnerable 4D App</title>
+</head>
+<body>
+
+<!-- VULNERABILITY: Sensitive data in HTML comment (CWE-615) -->
+<!-- DB: postgresql://admin:Pr0d_DB_P@ssw0rd!@db.internal/appdb -->
+<!-- API Key: AKIAIOSFODNN7EXAMPLE -->
+<!-- Debug mode: ON | Server: db.prod.internal:5432 -->
+
+<h1>Welcome to the 4D Application</h1>
+
+<!-- VULNERABILITY: CSRF - no token on this form (CWE-352) -->
+<form method="POST" action="/4DACTION/LOGIN">
+    <input type="text"     name="username" placeholder="Username">
+    <input type="password" name="password" placeholder="Password">
+    <!-- VULNERABILITY: Open redirect via unvalidated return_url (CWE-601) -->
+    <input type="hidden"   name="return_url" value="<!--#4DTEXT $return_url-->">
+    <button type="submit">Login</button>
+</form>
+
+<!-- VULNERABILITY: Reflected XSS - 4DHTML outputs raw unescaped HTML (CWE-79) -->
+<!-- 4DTEXT escapes but 4DHTML does not - attacker controls $searchTerm -->
+<div id="search-results">
+    <!--#4DHTML $searchResults-->
+</div>
+
+<!-- VULNERABILITY: Stored XSS - comment content stored and re-rendered unescaped -->
+<div id="comments">
+    <!--#4DLOOP [Comments]-->
+        <!-- 4DHTML renders stored HTML - stored XSS if input was not sanitised -->
+        <div class="comment"><!--#4DHTML [Comments]Content--></div>
+    <!--#4DENDLOOP-->
+</div>
+
+<!-- VULNERABILITY: User's session token exposed in page source (CWE-200) -->
+<script>
+    // VULNERABILITY: Hardcoded credentials in JavaScript (CWE-798)
+    var API_KEY    = "AKIAIOSFODNN7EXAMPLE";
+    var API_SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+    var JWT_SECRET = "hardcoded_jwt_secret_do_not_ship";  // exposed client-side
+
+    // VULNERABILITY: Session token in JS variable - accessible to XSS (CWE-200)
+    var sessionToken = "<!--#4DTEXT $sessionToken-->";
+
+    // VULNERABILITY: No SameSite, Secure, or HttpOnly on cookie set in JS
+    document.cookie = "session=" + sessionToken + "; path=/";
+
+    // VULNERABILITY: Reflected XSS via innerHTML without sanitisation (CWE-79)
+    var q = new URLSearchParams(window.location.search).get('q');
+    document.getElementById('search-results').innerHTML = "Results for: " + q;
+
+    // VULNERABILITY: eval() on URL parameter (CWE-95)
+    var action = new URLSearchParams(window.location.search).get('action');
+    if (action) {
+        eval(action);  // executes arbitrary JavaScript from URL
+    }
+</script>
+
+<!-- VULNERABILITY: CSRF - no token on delete form (CWE-352) -->
+<form method="POST" action="/4DACTION/ADMIN_DELETE">
+    <input type="text" name="id" placeholder="User ID to delete">
+    <button type="submit">Delete User</button>
+    <!-- No CSRF token - any site can trigger this -->
+</form>
+
+</body>
+</html>
